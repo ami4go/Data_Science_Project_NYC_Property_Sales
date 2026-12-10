@@ -5,7 +5,8 @@ import time
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent / "src"
-STEPS = ["01_audit_raw.py", "02_clean.py", "03_split.py", "04_tables.py", "05_eda.py", "06_tests.py"]
+STEPS = ["01_audit_raw.py", "02_clean.py", "03_split.py", "04_tables.py", "05_eda.py", "06_tests.py",
+         "07_ml_features.py", "08_ml_models.py", "09_ml_scaling.py"]
 
 if __name__ == "__main__":
     for step in STEPS:
