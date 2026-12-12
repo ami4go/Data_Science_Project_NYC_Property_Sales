@@ -1,0 +1,4 @@
+model,test_rmse,test_r2,train_rmse,train_time_s,parameters
+"Ridge regression (lambda = 1), full training set",0.702667,0.449294,0.635654,0.685927,525
+"Least squares (lambda = 0), full training set",0.702739,0.449182,0.635617,0.752883,525
+Baseline: predict the training mean,0.961694,0,,0,1
