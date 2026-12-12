@@ -10,7 +10,7 @@ CSE558 Data Science (IIIT-Delhi, Monsoon 2026) project by **Team Amigos**.
 
 ## Data
 
-* **Source:** NYC Department of Finance, *NYC Citywide Annualized Calendar Sales Update*
+* **Source:** NYC Department of Finance, [*NYC Citywide Annualized Calendar Sales Update*](https://data.cityofnewyork.us/City-Government/NYC-Citywide-Annualized-Calendar-Sales-Update/w2pb-icbu)
   (NYC Open Data, dataset `w2pb-icbu`), downloaded 20 Oct 2026.
 * **Size:** 845,607 sales x 29 columns. One row = one recorded sale of one tax lot.
 * **Frozen copy:** [`data/raw/NYC_Citywide_Annualized_Calendar_Sales_Update.zip`](data/raw/NYC_Citywide_Annualized_Calendar_Sales_Update.zip).
