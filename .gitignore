@@ -9,3 +9,6 @@ report/*.aux
 report/*.log
 report/*.out
 report/*.synctex.gz
+
+# LaTeX sources stay local; the repo ships the PDFs
+report/*.tex

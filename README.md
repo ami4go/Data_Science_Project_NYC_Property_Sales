@@ -26,6 +26,8 @@ CSE558 Data Science (IIIT-Delhi, Monsoon 2026) project by **Team Amigos**.
 | T3 | Holding building type fixed, do boroughs differ in $0 ownership transfers? | **Yes, but not Manhattan:** its low share is explained by its condos and co-ops; the Bronx and Staten Island are about 5 pp below expectation (chi-square). |
 | T4 | Do buildings with shops sell at a different price per sq ft? | **Yes, about 15% less** (95% CI -19.5% to -11.2%), paired t. |
 
+<img src="figures/f13_test_results.png" width="520" alt="Effect sizes and confidence intervals of the four hypothesis tests">
+
 ## End-term results
 
 **Problem:** predict the log sale price of a market deal (531,912 deals; 525 columns after encoding,
@@ -50,6 +52,13 @@ CSE558 Data Science (IIIT-Delhi, Monsoon 2026) project by **Team Amigos**.
 
 The 20K coreset is within 0.8% of the full model's test RMSE, 3.4x faster end to end, and its
 training-loss gap is 2.7x smaller than uniform's. Times vary slightly from run to run.
+
+| Plot 1: test RMSE vs rows kept | Plot 2: time vs rows kept |
+|---|---|
+| <img src="figures/f14_plot1_test_rmse.png" alt="Plot 1: test RMSE against summary size for uniform, leverage and coreset"> | <img src="figures/f15_plot2_time.png" alt="Plot 2: training and build time against summary size"> |
+| **Plot 3: training-loss gap, coreset vs uniform** | **Plot 5: parameter difference, coreset vs uniform** |
+| <img src="figures/f17_plot3_train_gap.png" alt="Plot 3: training loss gap against summary size"> | <img src="figures/f19_plot5_param_diff.png" alt="Plot 5: relative parameter difference against summary size"> |
+
 Details: [`reports/ml_models.md`](reports/ml_models.md), [`reports/ml_scaling.md`](reports/ml_scaling.md), figures f14-f19.
 
 ## How to run
@@ -91,7 +100,7 @@ identically except the measured training times.
 | `run_all.py` | Runs steps 01-09 in order |
 | `reports/` | Tables and logs: `test_plan.md` (written before testing), `test_results.md`, `data_dictionary.md`, `ml_*.md`, `run_log.txt` |
 | `figures/` | All figures: f00-f13 midterm, f14-f19 end-term (PDF for the reports, PNG for viewing) |
-| `report/` | `midterm.tex/.pdf` and `endterm.tex/.pdf` |
+| `report/` | The two reports as PDF: `midterm.pdf` and `endterm.pdf` |
 
 ## Team
 
