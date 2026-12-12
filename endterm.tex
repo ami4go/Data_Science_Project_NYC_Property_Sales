@@ -1,0 +1,360 @@
+%=======================================================================
+%  CSE558 Data Science - End-Term Project Report
+%  Monsoon 2026, IIIT-Delhi
+%
+%  Built on the course template (CSE558_Project_Report_Template.tex).
+%  Figures come from ../figures/*.pdf, written by run_all.py at the exact
+%  column width (83.5 mm), so they are not rescaled here.
+%  Text still in LIGHT BLUE is a placeholder that must be replaced.
+%  Compile with pdfLaTeX (Overleaf's default setting works), twice.
+%=======================================================================
+\documentclass[10pt,a4paper,twocolumn]{article}
+
+%========================= EDIT THIS =========================
+% Your project title: it sets the heading AND the PDF's title.
+\newcommand{\projecttitle}{Training a price model on 5\% of the data:
+  leverage sampling and coresets for NYC property sales}
+\newif\ifshowhints
+\showhintsfalse     % \showhintstrue shows every grey instruction line
+%=============================================================
+
+%-------------------------------------------- fonts (no need to edit)
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \IfFileExists{carlito.sty}%
+    {\usepackage[sfdefault]{carlito}}%              Calibri look
+    {\usepackage[scaled=0.92]{helvet}\renewcommand{\familydefault}{\sfdefault}}%
+  \usepackage{courier}
+\else
+  \usepackage[no-math]{fontspec}
+  \setmainfont{Carlito}[Extension=.ttf, UprightFont=*-Regular, BoldFont=*-Bold,
+    ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]
+\fi
+
+%----------------------------------------------------------- packages
+\usepackage[margin=18mm,bottom=20mm,columnsep=7mm]{geometry}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{needspace}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={\projecttitle},
+            pdfsubject={CSE558 Data Science, Monsoon 2026: End-Term Project Report}}
+
+%------------------------------------------------------------- layout
+\definecolor{eg}{HTML}{7396C4}         % worked example (light blue)
+\definecolor{hintgrey}{gray}{0.58}     % instructions (light grey)
+
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{12pt}{3pt}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{10pt}{2pt}
+\newcommand{\sectionbreak}{\needspace{10\baselineskip}}
+\newcommand{\subsectionbreak}{\needspace{10\baselineskip}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlist{leftmargin=1.2em, itemsep=2pt, topsep=2pt, parsep=0pt}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{K}[1]{>{\raggedright\arraybackslash\bfseries\boldmath}p{#1}}  % bold labels
+
+%--------------------------------------------------------- shorthands
+% Instruction line. Delete these as you fill the template in.
+\newcommand{\hint}[1]{\ifshowhints{\footnotesize\itshape\color{hintgrey}#1\par}\fi}
+% Worked example: inline or in a table cell. REPLACE the contents.
+\newcommand{\eg}[1]{\textcolor{eg}{#1}}
+% Worked example running over a whole paragraph.
+\newcommand{\egblock}[1]{{\color{eg}#1\par}}
+% Bold label followed by an example.
+\newcommand{\field}[2]{\textbf{#1}~\eg{#2}\par}
+% Part a)-c) of a test, and a small bold heading.
+\newcommand{\tpart}[2]{\par\needspace{12\baselineskip}\smallskip\textbf{#1)~#2}\par}
+\newcommand{\minihead}[1]{\par\needspace{8\baselineskip}\smallskip\textbf{#1}\par}
+% Column and file names.
+\newcommand{\code}[1]{\texttt{#1}}
+% \figfile{file}{height}: your plot, or a labelled box until the file exists.
+\newcommand{\figfile}[2]{%
+  \IfFileExists{#1}%
+    {\includegraphics[width=\linewidth,height=#2,keepaspectratio]{#1}}%
+    {\fbox{\parbox[c][#2][c]{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}%
+      {\centering\small\itshape\color{hintgrey}Your plot: \detokenize{#1}}}}}
+% Our own real-content label (black, unlike \field which is a placeholder).
+\newcommand{\lab}[2]{\textbf{#1}~#2\par}
+% Figures live in ../figures/ in the repo, or in figures/ next to main.tex on Overleaf.
+\newcommand{\figdir}{../figures/}
+\IfFileExists{figures/f00_analysis_funnel.pdf}{\renewcommand{\figdir}{figures/}}{}
+
+%=======================================================================
+\begin{document}
+
+\twocolumn[%
+{\small\bfseries CSE558 Data Science\ \ \textbullet\ \ End-Term Project Report\ \ \textbullet\ \ Monsoon 2026\par}
+\vspace{4pt}
+{\LARGE\bfseries\raggedright\projecttitle\par}
+\vspace{6pt}
+\rule{\linewidth}{1pt}
+
+{\small
+\begin{tabularx}{\linewidth}{@{}K{2.4cm} Y@{}}
+\toprule
+Group name & Team Amigos \\
+Dataset & \href{https://data.cityofnewyork.us/City-Government/NYC-Citywide-Annualized-Calendar-Sales-Update/w2pb-icbu}{data.cityofnewyork.us, dataset w2pb-icbu} (NYC Department of Finance, \emph{NYC Citywide Annualized Calendar Sales Update}) \\
+Code & \href{https://github.com/ami4go/Data_Science_Project_NYC_Property_Sales}{github.com/ami4go/Data\_Science\_Project\_NYC\_Property\_Sales} (\code{src/07}--\code{09}, README) \\
+\bottomrule
+\end{tabularx}}
+
+\vspace{2pt}
+{\small
+\begin{tabularx}{\linewidth}{@{}L{0.4cm} L{2.6cm} L{1.8cm} L{4.3cm} Y@{}}
+\toprule
+\textbf{\#} & \textbf{Name} & \textbf{Roll no.} & \textbf{Institute email} & \textbf{Contribution} \\
+\midrule
+1 & Parth & 2024406 & parth24406@iiitd.ac.in & Design matrix, encoding and the time split; pipeline runner (Sec.~1) \\
+2 & Amit & 2024064 & amit24064@iiitd.ac.in & Ridge model, $\lambda$ tuning, least-squares comparison; fitting code (Sec.~2) \\
+3 & Bhudeep & 2024154 & bhudeep24154@iiitd.ac.in & Uniform and leverage-score sampling, timing; Plots 1--2 (Secs.~3--4) \\
+4 & Raghav & 2024450 & raghav24450@iiitd.ac.in & Coreset: rough models, sensitivities, sampling; Plots 3--5 (Sec.~5) \\
+5 & Harsh & 2024236 & harsh24236@iiitd.ac.in & Experiment loop, results tables; conclusion, README, report (Secs.~6--7) \\
+\bottomrule
+\end{tabularx}}
+\vspace{12pt}
+]
+
+%-----------------------------------------------------------------------
+\section{Data and problem}
+
+\lab{Data:}{every recorded NYC property sale, 2016--2025 (845,607 rows $\times$ 29 columns), cleaned as
+in our midterm report. We model \textbf{market deals}: price above \$10,000, one row per deal, and
+multi-lot deals left out, because their price is a total over several lots, not this lot's. That leaves
+531,912 deals.}
+
+\lab{Problem statement:}{predict the log sale price of a NYC property deal from what the record says
+about the property and the sale, and find how small a weighted summary of the training rows can train
+that model without losing accuracy, and how much faster it is.}
+
+{\small
+\begin{tabularx}{\linewidth}{@{}L{3.0cm} Y Y@{}}
+\toprule
+ & \textbf{Before encoding} & \textbf{After encoding} \\
+\midrule
+Rows (deals) & 531,912 & 531,912 \\
+Columns & 29 & 525 \\
+Rows $\times$ columns & 15,425,448 & 279,253,800 \\
+\bottomrule
+\end{tabularx}}
+
+\lab{Encoding:}{525 = 1 intercept + 9 standardised numbers (log floor and land area, log residential,
+commercial and total units, year built, sale year, latitude, longitude) + 5 missing-value flags
++ one-hot neighbourhood (260), building category (47), building class (187), tax class (4) and sale
+month (12). The matrix is sparse: 3.1\% of its cells are non-zero.}
+
+\lab{Split, once, before anything else:}{the data is time-ordered, so we train on the past and test on
+the future: \textbf{train = sales 2016--2023 (437,137 deals)}, \textbf{test = 2024--2025 (94,775,
+17.8\%)}. Every run uses this split. Medians for missing values, means and SDs for scaling, and the list
+of category levels are learned on the training rows only; the test rows are only scored.}
+
+%-----------------------------------------------------------------------
+\section{Model}
+
+\lab{Ridge regression of log price.}{For a point set $P$ with weights $w$ (all 1 on the full set):
+\[
+F(P,w,x)=\frac{\sum_i w_i f_i(x)+\lambda\lVert x_{-0}\rVert^2}{\sum_i w_i}
+\]
+with $f_i(x)=(y_i-a_i^{\top}x)^2$,
+the mean squared error plus the ridge penalty (intercept not penalised). The full model is
+$x^\ast=\arg\min_x F(P,\mathbf 1,x)$ with $\mathrm{opt}=F(P,\mathbf 1,x^\ast)=0.4046$; it is solved exactly
+from the normal equations. $\lambda$ was tuned on the training set only (fit 2016--2022, validate on
+2023): $\lambda\in\{0.01,\dots,10^4\}$, best $\lambda=1$.}
+
+\lab{Why it fits:}{the response is continuous and the loss is a sum over points: it is the
+least-squares problem whose coresets are leverage scores (Lectures 22--25), so the same objective can be
+trained on any weighted summary, and its 525 parameters can be compared directly between the full
+model and a summary model (Plot 5). The penalty is the MAP version of least squares (a Gaussian prior on
+the coefficients). We need it because the features are mostly one-hot: on a 1,000-row sample
+$A^{\top}A$ has rank only 282 of 525, so plain least squares has no unique answer on small summaries,
+while ridge always has one.}
+
+{\small
+\begin{tabularx}{\linewidth}{@{}L{3.3cm} Y Y Y@{}}
+\toprule
+\textbf{Model (full training set)} & \textbf{Test RMSE} & \textbf{Test $R^2$} & \textbf{Training} \\
+\midrule
+\textbf{Ridge regression ($\lambda=1$)} & \textbf{0.7027} & \textbf{0.4493} & \textbf{0.69 s} \\
+Least squares ($\lambda=0$) & 0.7027 & 0.4492 & 0.75 s \\
+Predict the training mean & 0.9617 & 0 & -- \\
+\bottomrule
+\end{tabularx}}
+
+RMSE is on the log scale: 0.703 means a typical miss of about $\times2.0$ on the price. On the full
+training set the penalty changes almost nothing (least squares takes the minimum-norm solution, since
+the one-hot blocks make $A^{\top}A$ singular); its value is on small summaries, where it keeps the
+problem solvable. Both beat the mean baseline by 27\% in RMSE.
+
+%-----------------------------------------------------------------------
+\section{Sampling: leverage scores}
+
+\lab{What and how:}{we sample \textbf{rows} and keep all 525 columns fixed. For least squares the
+sensitivity of a row is its \emph{leverage score}: with the thin SVD $D=[A\;y]=U\Sigma V^{\top}$,
+$\ell_i=\lVert U_i\rVert^2$. Each row is drawn with $p_i=\ell_i/\sum_j\ell_j$ and trained with weight
+$1/(mp_i)$. Exact scores cost as much as training, so we approximate them from a sketch
+(Lecture 25): a sparse sketch $S$ with one random $\pm1$ per column (Lecture 22) shrinks $D$ to 5,000
+rows; the thin SVD of $SD$ gives $V_r,\Sigma_r$ (rank $r$), so $DV_r\Sigma_r^{-1}$ has nearly orthonormal
+columns; and a 32-column JL Gaussian projection $\Omega$ (Lectures 18--19) estimates its row lengths,
+$\tilde\ell_i=\lVert D_iV_r\Sigma_r^{-1}\Omega\rVert^2$.}
+
+\lab{Why it suits our data:}{the matrix is mostly one-hot. A sale from a rare neighbourhood or building
+class carries almost all the information about that category's coefficient, so it has high leverage;
+uniform sampling rarely draws it.}
+
+\lab{Set-up:}{six sizes, $m=$ 1K, 2K, 5K, 10K, 20K, 50K rows (0.2\%--11.4\% of 437,137). At every size
+each method is repeated 5 times with new seeds (sketch, rough models, sampling, training), and we plot the
+median with min--max bars. \textbf{Uniform sampling} ($m$ draws with replacement, each weight $n/m$) is the
+baseline in every plot.}
+
+\begin{figure}[!ht]
+  \figfile{\figdir f14_plot1_test_rmse.pdf}{6.0cm}
+  \caption{\textbf{Plot 1.} The coreset beats uniform on test RMSE from 2K rows on; leverage sampling
+  from 5K to 20K. At 20K: coreset 0.708, leverage 0.710, uniform 0.712, full model 0.703. At 1K rows
+  (under twice the 525 columns) the unequal weights make both noisier than uniform.}
+  \label{fig:plot1}
+\end{figure}
+
+
+\lab{Test RMSE by size}{(median of 5; full model 0.7027; best in bold):}
+{\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{2.0cm} Y Y Y@{}}
+\toprule
+\textbf{Rows kept} & \textbf{Uniform} & \textbf{Leverage} & \textbf{Coreset} \\
+\midrule
+1K (0.2\%) & \textbf{0.8490} & 0.9001 & 0.8895 \\
+2K (0.5\%) & 0.7775 & 0.8113 & \textbf{0.7677} \\
+5K (1.1\%) & 0.7392 & 0.7332 & \textbf{0.7209} \\
+10K (2.3\%) & 0.7249 & 0.7202 & \textbf{0.7109} \\
+20K (4.6\%) & 0.7119 & 0.7096 & \textbf{0.7082} \\
+50K (11.4\%) & 0.7063 & 0.7066 & \textbf{0.7051} \\
+\bottomrule
+\end{tabularx}}
+
+%-----------------------------------------------------------------------
+\section{Time}
+
+\begin{figure}[!ht]
+  \figfile{\figdir f15_plot2_time.pdf}{8.9cm}
+  \caption{\textbf{Plot 2.} Training on a summary takes 0.007--0.07 s, against $T_{\text{full}}=0.69$ s;
+  the end-to-end time is set by the build step, one pass over all training rows (0.46 s for leverage,
+  0.17 s for the coreset), and hardly grows with $m$.}
+  \label{fig:plot2}
+\end{figure}
+
+\lab{Speed-up at $m=20{,}000$}{(medians of 5), with speed-up $=T_{\text{full}}\div(T_{\text{build}}+T_{\text{train}})$:}
+
+{\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{1.55cm} Y Y Y Y Y@{}}
+\toprule
+\textbf{Method} & $T_{\text{build}}$ & $T_{\text{train}}$ & \textbf{Total} & \textbf{Speed-up} & \textbf{Test RMSE} \\
+\midrule
+Full model & -- & 0.686 s & 0.686 s & 1.0$\times$ & 0.7027 \\
+Uniform & 0.001 s & 0.031 s & 0.032 s & 21.5$\times$ & 0.7119 \\
+Leverage & 0.463 s & 0.026 s & 0.489 s & 1.4$\times$ & 0.7096 \\
+Coreset & 0.170 s & 0.029 s & 0.199 s & 3.4$\times$ & 0.7082 \\
+\bottomrule
+\end{tabularx}}
+
+Uniform is the fastest because it costs nothing to build, but it is also the least accurate. The
+leverage sketch (applying $S$, the SVD of the 5,000-row sketch, and the projection) costs two thirds of a
+full fit, which limits its speed-up to 1.4$\times$.
+
+%-----------------------------------------------------------------------
+\section{Coreset}
+
+\lab{1. Rough approximations.}{In every repetition we fit the same ridge on 5 uniform samples of 2,000
+rows (5 seeds), giving $\tilde x_1,\dots,\tilde x_5$. They are rough but usable: the worst
+$\alpha_t=F(P,\mathbf 1,\tilde x_t)/\mathrm{opt}$ has median \textbf{1.40} (range 1.28--1.55).}
+
+\lab{2. Sensitivities.}{Without clusters, $|G_{i,t}|=n$:
+\[
+s_i=\max_{t}\Big[\frac{f_i(\tilde x_t)}{\sum_j f_j(\tilde x_t)}+\frac1n\Big],\qquad S=\sum_i s_i .
+\]
+Total sensitivity $S$ has median \textbf{2.88} (range 2.77--3.02) over $n=437{,}137$ points: the model is
+easy to summarise. Fig.~\ref{fig:sens} shows the distribution.}
+
+\begin{figure}[!ht]
+  \figfile{\figdir f16_sensitivity_hist.pdf}{5.2cm}
+  \caption{Sensitivity scores $s_i/S$ (one run, log scale). The median point gets $1.2\times10^{-6}$, half the
+  uniform $1/n=2.3\times10^{-6}$; the largest gets 75 times uniform, and the top 1\% of points carry
+  15.5\% of the probability: badly predicted deals are sampled far more often.}
+  \label{fig:sens}
+\end{figure}
+
+\lab{3. Weighted coreset.}{We draw $m$ points with $p_i=s_i/S$, give each draw weight $1/(mp_i)$, and train
+the same ridge (same $\lambda$) on this weighted coreset to get $y^\ast$.}
+
+\begin{figure}[!ht]
+  \figfile{\figdir f17_plot3_train_gap.pdf}{6.0cm}
+  \caption{\textbf{Plot 3.} The training-loss gap $F(P,y^\ast)/\mathrm{opt}-1$ falls faster for the coreset
+  (log-log slope $-1.24$) than for uniform ($-0.85$). At 20K it is 0.015 against 0.039; even at 50K
+  uniform only reaches 0.017.}
+  \label{fig:plot3}
+\end{figure}
+
+\begin{figure}[!ht]
+  \figfile{\figdir f18_plot4_test_gap.pdf}{6.0cm}
+  \caption{\textbf{Plot 4.} On the test set the gap $|F(P_{\text{test}},y^\ast)/F(P,x^\ast)-1|$ falls towards
+  the full model's own 0.226 (dashed): 2024--25 prices are harder to predict than the training years
+  for every model. The coreset gets closer at every size from 2K (0.247 vs 0.259 at 20K).}
+  \label{fig:plot4}
+\end{figure}
+
+\begin{figure}[!ht]
+  \figfile{\figdir f19_plot5_param_diff.pdf}{6.0cm}
+  \caption{\textbf{Plot 5.} The relative parameter difference $\lVert y^\ast-x^\ast\rVert/\lVert x^\ast\rVert$
+  falls much more slowly (slope $-0.24$ coreset, $-0.11$ uniform) than the training gap in Plot 3
+  ($-1.24$): at 20K the loss is within 1.5\% of optimal, but the parameters are still 39\% away.}
+  \label{fig:plot5}
+\end{figure}
+
+\lab{Why Plot 5 is flatter than Plot 3:}{most of the 525 parameters belong to rare categories (small
+neighbourhoods, unusual building classes) with a few hundred sales each. They hardly affect the total
+loss, so a summary can match the loss closely while leaving those coefficients poorly estimated and
+pulled towards 0 by the penalty. Sensitivity sampling follows the loss, not the parameters; leverage
+sampling, which seeks out exactly those rare rows, recovers them much better (0.128 at 20K against the
+coreset's 0.387).}
+
+%-----------------------------------------------------------------------
+\section{Conclusion}
+
+\begin{itemize}
+  \item \textbf{Summary size we would use: the 20,000-row sensitivity coreset}, 4.6\% of the training
+  rows.
+  \item \textbf{Change in each test metric there:} RMSE 0.7082 against 0.7027 for the full model
+  (+0.8\%); $R^2$ 0.4406 against 0.4493 ($-0.009$).
+  \item \textbf{Time saved:} 0.199 s against 0.686 s end to end, a 3.4$\times$ speed-up (0.49 s, 71\%,
+  saved per fit).
+  \item \textbf{Against uniform at the same 20K rows:} test RMSE 0.7082 against 0.7119, and a training
+  gap 2.7 times smaller (0.0145 against 0.0388); even 50K uniform rows (0.0169) do not reach the
+  coreset's training gap. Leverage sampling is in between on test RMSE (0.7096) and recovers the
+  parameters best, but its sketch makes it only 1.4$\times$ faster.
+\end{itemize}
+
+%-----------------------------------------------------------------------
+\section{Limitations}
+
+\begin{itemize}
+  \item \textbf{Small absolute saving:} about 0.5 s per fit; the build pass over all rows does not
+  shrink with $m$, and timings vary by a few hundredths of a second between runs.
+  \item \textbf{A linear model} explains under half of the variance ($R^2=0.45$).
+  \item \textbf{Rare-category coefficients} are poorly recovered by loss-based sampling (Plot 5).
+  \item \textbf{Very small summaries} lose to uniform (1K for both methods, 2K for leverage).
+\end{itemize}
+
+\end{document}
