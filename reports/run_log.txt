@@ -57,7 +57,7 @@ Residential + commercial != total (all three present)   6638        0.78
   Exact duplicate rows (all 29 columns), extra copies   3386        0.40
       Repeated BBL+apartment+date+price, extra copies  17424        2.06
                                 Market sales (> $100) 571406       67.57
------ 01_audit_raw.py done in 65s
+----- 01_audit_raw.py done in 59s
 
 ===== 02_clean.py =====
 [ 2] EASE-MENT column empty: 845,607 rows -> drop column
@@ -91,13 +91,13 @@ Residential + commercial != total (all three present)   6638        0.78
 [16] toll-zone line check: Manhattan sales on East/West 50th-70th St: 24,072 rows -> line agrees with the street number for 100.00% of them
 
 clean: 842,221 rows x 54 columns -> sales_clean.pkl
------ 02_clean.py done in 46s
+----- 02_clean.py done in 47s
 
 ===== 03_split.py =====
 rows: exploration 590,043, confirmation 252,178; 50 borough-year strata, exploration share per stratum 0.698-0.710
 exploration: price-per-sq-ft outliers 2,746 of 176,861
 confirmation: price-per-sq-ft outliers 1,087 of 75,599
------ 03_split.py done in 10s
+----- 03_split.py done in 11s
 
 ===== 04_tables.py =====
                             observed  expected_by_chance flagged
@@ -208,4 +208,94 @@ Plan fixed in advance: `reports/test_plan.md`. Rows: 252,178. alpha = 0.05.
 * **Does it matter (5%)?** matters: the whole interval is beyond the threshold.
 * Alternatives on all 71,077 sales: F = 2.227 (p = 1.58e-278); pooled t = -9.74, d.f. = 71075, p = 2.1e-22, gap -9.34%; Welch t = -6.79, d.f. = 3370, p = 1.31e-11, gap -9.34%.
 
------ 06_tests.py done in 5s
+----- 06_tests.py done in 4s
+
+===== 07_ml_features.py =====
+# End-term design matrix
+
+* Rows: 531,912 market deals (multi-lot deals excluded); response = log(sale price).
+* Split (time-ordered, fixed): train = sales 2016-2023: 437,137 rows; test = 2024-2025: 94,775 rows (17.8%).
+* Columns after encoding: 525 = 1 intercept + 9 numeric + 5 missing flags + 260 neighborhood + 47 building_category + 187 building_class_at_sale + 4 tax_class_at_sale + 12 sale_month one-hot.
+* Size after encoding: 531,912 x 525 = 279,253,800 cells (train 437,137 x 525 = 229,496,925).
+* Non-zeros in the training matrix: 7,096,420 (3.1% dense).
+* Medians, means, SDs and category levels are learned on the training rows only.
+----- 07_ml_features.py done in 7s
+
+===== 08_ml_models.py =====
+lambda tuning (validation RMSE on 2023): 0.01: 0.6610, 0.1: 0.6610, 1: 0.6610, 10: 0.6616, 100: 0.6702, 1000: 0.7100, 10000: 0.7846 -> 1
+# Full models (train 2016-2023, test 2024-2025; response = log sale price)
+
+| Model | Test RMSE (log) | Test R2 | Training time |
+|---|---:|---:|---:|
+| Ridge regression (lambda = 1), full training set | 0.7027 | 0.4493 | 0.69 s |
+| Least squares (lambda = 0), full training set | 0.7027 | 0.4492 | 0.75 s |
+| Baseline: predict the training mean | 0.9617 | 0.0000 | 0.00 s |
+
+* Lambda tuned on the training set only (fit 2016-2022, validate 2023): 0.01 -> 0.6610, 0.1 -> 0.6610, 1 -> 0.6610, 10 -> 0.6616, 100 -> 0.6702, 1000 -> 0.7100, 10000 -> 0.7846; chosen 1.
+* Ridge: 525 parameters; train RMSE 0.6357; full-model training loss opt = F(P, x*) = 0.40459; T_full = 0.686 s (median of 5 fits).
+* A test RMSE of r on the log scale means a typical miss of about x2.02 (ridge) / x2.02 (least squares) on the price.
+* Least squares on a 1,000-row uniform sample: A'A has rank 282 of 525, so it has no unique solution; the ridge penalty makes every summary solvable.
+----- 08_ml_models.py done in 9s
+
+===== 09_ml_scaling.py =====
+m =  1,000 rep 0: uniform rmse 0.8500, leverage rmse 0.9465, coreset rmse 0.9881
+m =  1,000 rep 1: uniform rmse 0.8326, leverage rmse 0.9001, coreset rmse 0.8932
+m =  1,000 rep 2: uniform rmse 0.8490, leverage rmse 0.8860, coreset rmse 0.8546
+m =  1,000 rep 3: uniform rmse 0.8620, leverage rmse 0.8907, coreset rmse 0.8799
+m =  1,000 rep 4: uniform rmse 0.8143, leverage rmse 0.9473, coreset rmse 0.8895
+m =  2,000 rep 0: uniform rmse 0.7823, leverage rmse 0.8670, coreset rmse 0.7642
+m =  2,000 rep 1: uniform rmse 0.7765, leverage rmse 0.8113, coreset rmse 0.7717
+m =  2,000 rep 2: uniform rmse 0.7871, leverage rmse 0.7927, coreset rmse 0.7677
+m =  2,000 rep 3: uniform rmse 0.7543, leverage rmse 0.8034, coreset rmse 0.8156
+m =  2,000 rep 4: uniform rmse 0.7775, leverage rmse 0.8454, coreset rmse 0.7414
+m =  5,000 rep 0: uniform rmse 0.7392, leverage rmse 0.7382, coreset rmse 0.7190
+m =  5,000 rep 1: uniform rmse 0.7475, leverage rmse 0.7332, coreset rmse 0.7209
+m =  5,000 rep 2: uniform rmse 0.7336, leverage rmse 0.7251, coreset rmse 0.7203
+m =  5,000 rep 3: uniform rmse 0.7302, leverage rmse 0.7176, coreset rmse 0.7274
+m =  5,000 rep 4: uniform rmse 0.7410, leverage rmse 0.7583, coreset rmse 0.7243
+m = 10,000 rep 0: uniform rmse 0.7184, leverage rmse 0.7281, coreset rmse 0.7096
+m = 10,000 rep 1: uniform rmse 0.7274, leverage rmse 0.7262, coreset rmse 0.7109
+m = 10,000 rep 2: uniform rmse 0.7533, leverage rmse 0.7171, coreset rmse 0.7123
+m = 10,000 rep 3: uniform rmse 0.7223, leverage rmse 0.7148, coreset rmse 0.7107
+m = 10,000 rep 4: uniform rmse 0.7249, leverage rmse 0.7202, coreset rmse 0.7131
+m = 20,000 rep 0: uniform rmse 0.7074, leverage rmse 0.7052, coreset rmse 0.7096
+m = 20,000 rep 1: uniform rmse 0.7134, leverage rmse 0.7167, coreset rmse 0.7082
+m = 20,000 rep 2: uniform rmse 0.7091, leverage rmse 0.7179, coreset rmse 0.7083
+m = 20,000 rep 3: uniform rmse 0.7150, leverage rmse 0.7096, coreset rmse 0.7058
+m = 20,000 rep 4: uniform rmse 0.7119, leverage rmse 0.7085, coreset rmse 0.7053
+m = 50,000 rep 0: uniform rmse 0.7056, leverage rmse 0.7023, coreset rmse 0.7036
+m = 50,000 rep 1: uniform rmse 0.7076, leverage rmse 0.7066, coreset rmse 0.7051
+m = 50,000 rep 2: uniform rmse 0.7088, leverage rmse 0.7076, coreset rmse 0.7048
+m = 50,000 rep 3: uniform rmse 0.7056, leverage rmse 0.7023, coreset rmse 0.7066
+m = 50,000 rep 4: uniform rmse 0.7063, leverage rmse 0.7085, coreset rmse 0.7058
+# Scaling ridge training with summaries (medians of 5 repetitions)
+
+* Full model: test RMSE 0.7027, test R2 0.4493, T_full = 0.686 s, opt = F(P, x*) = 0.40459; its own test gap |F(P_test, x*)/opt - 1| = 0.2264.
+* Rough models (coreset): 5 ridge fits on uniform samples of 2,000 rows per repetition; worst alpha_t = F(P, x_t)/opt: median 1.400, range 1.281-1.548.
+* Total sensitivity S = sum s_i: median 2.88 (range 2.77-3.02); n = 437,137.
+* Sensitivity distribution (one run, m = 10K): s_i/S min 7.96e-07, median 1.24e-06, 99th pct 2.03e-05, max 1.71e-04; uniform would be 2.29e-06. The top 1% of points carry 15.5% of the probability.
+* Log-log slopes vs m (median curves): train gap uniform -0.85, coreset -1.24; parameter difference uniform -0.11, coreset -0.24.
+
+## Medians by size
+
+| m | Method | Test RMSE | Test R2 | Train gap | Test gap | Param diff | T_build (s) | T_train (s) | Speed-up |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | coreset | 0.8895 | 0.1175 | 0.7769 | 0.9623 | 0.7456 | 0.151 | 0.007 | 4.3x |
+| 1,000 | leverage | 0.9001 | 0.0962 | 0.8352 | 1.0129 | 0.7121 | 0.474 | 0.007 | 1.4x |
+| 1,000 | uniform | 0.8490 | 0.1960 | 0.5103 | 0.7863 | 0.6654 | 0.000 | 0.007 | 93.8x |
+| 2,000 | coreset | 0.7677 | 0.3426 | 0.2589 | 0.4649 | 0.6519 | 0.156 | 0.008 | 4.2x |
+| 2,000 | leverage | 0.8113 | 0.2658 | 0.3882 | 0.6353 | 0.4877 | 0.459 | 0.009 | 1.5x |
+| 2,000 | uniform | 0.7775 | 0.3257 | 0.2497 | 0.4989 | 0.6214 | 0.000 | 0.009 | 71.2x |
+| 5,000 | coreset | 0.7209 | 0.4203 | 0.0770 | 0.2915 | 0.5580 | 0.155 | 0.012 | 4.1x |
+| 5,000 | leverage | 0.7332 | 0.4004 | 0.1063 | 0.3356 | 0.2594 | 0.478 | 0.012 | 1.4x |
+| 5,000 | uniform | 0.7392 | 0.3905 | 0.1145 | 0.3555 | 0.5674 | 0.000 | 0.012 | 56.9x |
+| 10,000 | coreset | 0.7109 | 0.4363 | 0.0342 | 0.2563 | 0.4719 | 0.160 | 0.017 | 3.9x |
+| 10,000 | leverage | 0.7202 | 0.4215 | 0.0592 | 0.2887 | 0.1655 | 0.463 | 0.017 | 1.4x |
+| 10,000 | uniform | 0.7249 | 0.4139 | 0.0729 | 0.3046 | 0.5537 | 0.000 | 0.019 | 36.1x |
+| 20,000 | coreset | 0.7082 | 0.4406 | 0.0145 | 0.2472 | 0.3874 | 0.170 | 0.029 | 3.4x |
+| 20,000 | leverage | 0.7096 | 0.4384 | 0.0258 | 0.2508 | 0.1282 | 0.463 | 0.026 | 1.4x |
+| 20,000 | uniform | 0.7119 | 0.4347 | 0.0388 | 0.2591 | 0.4704 | 0.001 | 0.031 | 21.5x |
+| 50,000 | coreset | 0.7051 | 0.4455 | 0.0062 | 0.2356 | 0.2825 | 0.172 | 0.061 | 2.9x |
+| 50,000 | leverage | 0.7066 | 0.4432 | 0.0093 | 0.2400 | 0.0767 | 0.492 | 0.051 | 1.3x |
+| 50,000 | uniform | 0.7063 | 0.4436 | 0.0169 | 0.2388 | 0.4388 | 0.002 | 0.066 | 10.1x |
+----- 09_ml_scaling.py done in 28s
